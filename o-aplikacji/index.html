@@ -23,7 +23,8 @@
     <p>Aplikacja utrzymuje też dane i zmiany lokalnie, żeby działać offline. Dostęp do Dysku może wymagać ponownego zalogowania. Przy pierwszym połączeniu należy użyć konta Google zawierającego właściwe pliki.</p>
 
     <h2>Trwałe parowanie</h2>
-    <p>Przygotowano oddzielny backend do trwałego parowania urządzeń, ale nie jest obecnie aktywny w aplikacji. Jeśli właściciel go wdroży i włączy, będzie obsługiwał konto właściciela: przechowa zaszyfrowany grant OAuth potrzebny do odnawiania dostępu oraz identyfikację sparowanych urządzeń. Backend nie ma przechowywać kopii tekstów ani nagrań; ich miejscem pozostaje prywatny Dysk Google.</p>
+    <p>Aplikacja jest skonfigurowana do korzystania z wdrożonego, publicznie dostępnego backendu trwałego parowania. Google OAuth działa w trybie Produkcja. Rozpoczęcie parowania wymaga jednorazowego kodu konfiguracji, a konto Google jest weryfikowane jako konto właściciela. Brak kodu jest odrzucany. Właściciel ma jeszcze potwierdzić rzeczywiste logowanie i synchronizację na Macu oraz iPhonie.</p>
+    <p>Backend przechowuje zaszyfrowany grant OAuth potrzebny do odnawiania dostępu oraz identyfikację sparowanych urządzeń. Nie przechowuje kopii tekstów ani nagrań; ich miejscem pozostaje prywatny Dysk Google.</p>
 
     <h2>Funkcje AI</h2>
     <p>Niektóre funkcje tekstowe mogą wysyłać do Anthropic treść używaną w wybranej przez właściciela operacji AI. Połączenie korzysta z klucza API wpisanego przez właściciela, który aplikacja przechowuje w pamięci przeglądarki. Zasady przetwarzania po stronie dostawcy modelu określa dostawca.</p>
