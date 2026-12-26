@@ -23,12 +23,12 @@
     <ul>
       <li>Teksty, nagrania i pliki aplikacji są zapisywane w folderze „!Teksty” na prywatnym Dysku Google właściciela.</li>
       <li>Aplikacja korzysta z Google Identity Services i zakresu <code>drive.file</code>, który obejmuje pliki utworzone przez aplikację lub udostępnione jej przez użytkownika, a nie ogólny dostęp do całego Dysku.</li>
-      <li>Przeglądarka przechowuje lokalny cache potrzebny do działania offline oraz bieżącej synchronizacji. Obecna wersja przechowuje również token dostępu Google w pamięci lokalnej przeglądarki. Lokalna kopia może pozostać na urządzeniu po wylogowaniu lub cofnięciu zgody; należy osobno zarządzać danymi przeglądarki i plikami na Dysku.</li>
+      <li>Przeglądarka przechowuje lokalny cache potrzebny do działania offline oraz bieżącej synchronizacji. W trybie trwałego parowania klucz urządzenia jest przechowywany w IndexedDB, a token dostępu Google pozostaje w pamięci aplikacji; przeglądarka nie przechowuje refresh tokena. Lokalna kopia tekstów może pozostać na urządzeniu po odłączeniu konta lub cofnięciu zgody, dlatego danymi przeglądarki i plikami na Dysku zarządza się osobno.</li>
       <li>Klucz API Claude wpisany przez właściciela jest przechowywany w pamięci przeglądarki. Gdy właściciel uruchamia funkcję AI, treść użyta przez tę operację jest wysyłana bezpośrednio do Anthropic. Przetwarzanie po stronie Anthropic podlega zasadom tego dostawcy.</li>
     </ul>
 
-    <h2>Przygotowany backend</h2>
-    <p>Trwałe parowanie urządzeń nie jest obecnie włączone. Jeśli zostanie wdrożone i aktywowane, backend będzie odnawiał dostęp Google oraz przechowywał zaszyfrowany grant OAuth i identyfikację urządzeń. Nie ma przechowywać kopii tekstów ani nagrań. Dostęp ma dotyczyć wyłącznie konta właściciela i wymaga osobnego kodu parowania.</p>
+    <h2>Backend i parowanie</h2>
+    <p>PWA jest skonfigurowane do korzystania z wdrożonego, publicznie dostępnego backendu trwałego parowania. Google OAuth działa w trybie Produkcja, a rozpoczęcie parowania wymaga jednorazowego kodu konfiguracji; brak kodu jest odrzucany. Backend odnawia token dostępu Google po stronie serwera i przechowuje zaszyfrowany grant OAuth oraz identyfikatory urządzeń, nie kopie tekstów ani nagrań. Kod konfiguracji jest używany do rozpoczęcia parowania, a aplikacja go nie zapisuje. Połączenie wymaga zweryfikowanego konta Google właściciela. Logowanie i synchronizacja na Macu/iPhonie czekają na test właściciela.</p>
 
     <h2>Kontrola dostępu i ograniczenia</h2>
     <p>Właściciel może cofnąć aplikacji dostęp w ustawieniach połączeń z aplikacjami na koncie Google. Cofnięcie zgody blokuje dalszy dostęp Google, ale samo w sobie nie usuwa plików z Dysku ani lokalnego cache. Pliki można usuwać osobno z Dysku lub urządzenia. Aplikacja nie publikuje tekstów ani nagrań.</p>
