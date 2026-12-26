@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Informacje o danych używanych przez osobisty Notatnik tekstów.">
+  <title>Prywatność — Notatnik tekstów</title>
+  <style>
+    :root{color-scheme:light dark;font:16px/1.65 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    body{max-width:740px;margin:0 auto;padding:48px 22px 64px;color:#242424;background:#faf9f6}
+    h1,h2{line-height:1.2;letter-spacing:-.025em}h1{font-size:clamp(2rem,7vw,3rem);margin:0 0 12px}h2{font-size:1.25rem;margin-top:2rem}
+    p,li{max-width:68ch}a{color:#6550b5}nav{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:30px;border-top:1px solid #dedbd5;padding-top:18px}
+    @media(prefers-color-scheme:dark){body{color:#eee;background:#171717}a{color:#c4b5fd}nav{border-color:#444}}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Prywatność</h1>
+    <p>Ostatnia aktualizacja: 26 grudnia 2026 r.</p>
+    <p>Notatnik tekstów jest osobistą aplikacją właściciela. Nie jest usługą udostępnianą innym użytkownikom. Ta strona opisuje działanie obecnej wersji i przygotowanego, lecz niewłączonego backendu.</p>
+
+    <h2>Dane i miejsca przechowywania</h2>
+    <ul>
+      <li>Teksty, nagrania i pliki aplikacji są zapisywane w folderze „!Teksty” na prywatnym Dysku Google właściciela.</li>
+      <li>Aplikacja korzysta z Google Identity Services i zakresu <code>drive.file</code>, który obejmuje pliki utworzone przez aplikację lub udostępnione jej przez użytkownika, a nie ogólny dostęp do całego Dysku.</li>
+      <li>Przeglądarka przechowuje lokalny cache potrzebny do działania offline oraz bieżącej synchronizacji. Obecna wersja przechowuje również token dostępu Google w pamięci lokalnej przeglądarki. Lokalna kopia może pozostać na urządzeniu po wylogowaniu lub cofnięciu zgody; należy osobno zarządzać danymi przeglądarki i plikami na Dysku.</li>
+      <li>Klucz API Claude wpisany przez właściciela jest przechowywany w pamięci przeglądarki. Gdy właściciel uruchamia funkcję AI, treść użyta przez tę operację jest wysyłana bezpośrednio do Anthropic. Przetwarzanie po stronie Anthropic podlega zasadom tego dostawcy.</li>
+    </ul>
+
+    <h2>Przygotowany backend</h2>
+    <p>Trwałe parowanie urządzeń nie jest obecnie włączone. Jeśli zostanie wdrożone i aktywowane, backend będzie odnawiał dostęp Google oraz przechowywał zaszyfrowany grant OAuth i identyfikację urządzeń. Nie ma przechowywać kopii tekstów ani nagrań. Dostęp ma dotyczyć wyłącznie konta właściciela i wymaga osobnego kodu parowania.</p>
+
+    <h2>Kontrola dostępu i ograniczenia</h2>
+    <p>Właściciel może cofnąć aplikacji dostęp w ustawieniach połączeń z aplikacjami na koncie Google. Cofnięcie zgody blokuje dalszy dostęp Google, ale samo w sobie nie usuwa plików z Dysku ani lokalnego cache. Pliki można usuwać osobno z Dysku lub urządzenia. Aplikacja nie publikuje tekstów ani nagrań.</p>
+    <p>To opis aktualnego działania aplikacji, a nie deklaracja zgodności z określonym przepisem lub standardem. Zewnętrzni dostawcy, w tym Google i Anthropic, przetwarzają dane zgodnie z własnymi zasadami.</p>
+
+    <p>Kontakt: użyj adresu pomocy technicznej pokazanego na ekranie zgody Google.</p>
+    <nav aria-label="Dokumenty"><a href="../o-aplikacji/">O aplikacji</a><a href="../warunki/">Warunki korzystania</a></nav>
+  </main>
+</body>
+</html>
