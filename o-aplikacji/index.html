@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Informacje o osobistym Notatniku tekstów.">
+  <title>O aplikacji — Notatnik tekstów</title>
+  <style>
+    :root{color-scheme:light dark;font:16px/1.65 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    body{max-width:740px;margin:0 auto;padding:48px 22px 64px;color:#242424;background:#faf9f6}
+    h1,h2{line-height:1.2;letter-spacing:-.025em}h1{font-size:clamp(2rem,7vw,3rem);margin:0 0 12px}h2{font-size:1.25rem;margin-top:2rem}
+    p,li{max-width:68ch}a{color:#6550b5}nav{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:30px;border-top:1px solid #dedbd5;padding-top:18px}
+    @media(prefers-color-scheme:dark){body{color:#eee;background:#171717}a{color:#c4b5fd}nav{border-color:#444}}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Notatnik tekstów</h1>
+    <p>To osobista aplikacja webowa do układania tekstów muzycznych. Pomaga organizować wersy, rymy, części utworu, tempo i tonację oraz nagrywać notatki głosowe. Jest przeznaczona do prywatnego użytku właściciela.</p>
+
+    <h2>Jak działa teraz</h2>
+    <p>Aplikacja działa jako PWA. Obecnie logowanie do Google Drive odbywa się przez Google Identity Services. Aplikacja korzysta z zakresu <code>drive.file</code> i przechowuje teksty oraz nagrania w prywatnym folderze „!Teksty” na Dysku Google właściciela. Zakres ogranicza dostęp aplikacji do plików utworzonych przez nią lub udostępnionych jej przez użytkownika; nie daje ogólnego dostępu do całego Dysku.</p>
+    <p>Aplikacja utrzymuje też dane i zmiany lokalnie, żeby działać offline. Dostęp do Dysku może wymagać ponownego zalogowania. Przy pierwszym połączeniu należy użyć konta Google zawierającego właściwe pliki.</p>
+
+    <h2>Trwałe parowanie</h2>
+    <p>Przygotowano oddzielny backend do trwałego parowania urządzeń, ale nie jest obecnie aktywny w aplikacji. Jeśli właściciel go wdroży i włączy, będzie obsługiwał konto właściciela: przechowa zaszyfrowany grant OAuth potrzebny do odnawiania dostępu oraz identyfikację sparowanych urządzeń. Backend nie ma przechowywać kopii tekstów ani nagrań; ich miejscem pozostaje prywatny Dysk Google.</p>
+
+    <h2>Funkcje AI</h2>
+    <p>Niektóre funkcje tekstowe mogą wysyłać do Anthropic treść używaną w wybranej przez właściciela operacji AI. Połączenie korzysta z klucza API wpisanego przez właściciela, który aplikacja przechowuje w pamięci przeglądarki. Zasady przetwarzania po stronie dostawcy modelu określa dostawca.</p>
+
+    <p>Kontakt: użyj adresu pomocy technicznej pokazanego na ekranie zgody Google.</p>
+    <nav aria-label="Dokumenty"><a href="../prywatnosc/">Prywatność</a><a href="../warunki/">Warunki korzystania</a></nav>
+  </main>
+</body>
+</html>
