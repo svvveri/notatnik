@@ -59,17 +59,18 @@ const BLAD={brak_uprawnien:'Nie zaznaczyłeś uprawnienia do plików na Dysku. Z
   popup_closed:'Okienko logowania zostało zamknięte przed zakończeniem. Spróbuj jeszcze raz i dokończ logowanie.',
   access_denied:'Google odmówiło dostępu. Sprawdź, czy logujesz się kontem dodanym jako użytkownik testowy (svvveri@gmail.com).'};
 function blad(e){const k=e&&(e.type||e.error);return BLAD[k]||('Nie udało się zalogować ('+(k||(e&&e.message)||'błąd')+').')}
-async function durableConnect(popup){
-  try{await Auth.request('');Store.needsAuth=false;hideLogin();diag('');await syncNow(true);if(popup&&!popup.closed)popup.close();return}
+async function durableConnect(popup,setupCode){
+  try{await Auth.request('');const field=$('#pairCode');if(field)field.value='';Store.needsAuth=false;hideLogin();diag('');await syncNow(true);if(popup&&!popup.closed)popup.close();return}
   catch(e){if(!Auth.durable||e.status!==401)throw e}
-  const url=await NTAuthBackend.pairStart();
+  if(!setupCode){if(popup&&!popup.closed)popup.close();showLogin('Wpisz kod konfiguracji otrzymany od właściciela.');return}
+  let url;try{url=await NTAuthBackend.pairStart(setupCode)}finally{const field=$('#pairCode');if(field)field.value=''}
   if(popup&&!popup.closed)popup.location.href=url;else location.assign(url);
   status('☁ czekam na Google…','warn');
   const started=Date.now();
   while(Date.now()-started<600000){
     await new Promise(r=>setTimeout(r,1500));
     try{const p=await NTAuthBackend.pairStatus();
-      if(p.status==='paired'){await Auth.request('');Store.needsAuth=false;hideLogin();diag('');await syncNow(true);return}
+      if(p.status==='paired'){await Auth.request('');Store.needsAuth=false;hideLogin();diag('');await syncNow(true);if(popup&&!popup.closed)popup.close();return}
       if(p.status==='cancelled')throw Error('Zgoda Google została anulowana. Możesz spróbować ponownie.');
       if(p.status==='failed')throw Error('Google nie zakończyło parowania ('+(p.reason||'błąd')+'). Możesz spróbować ponownie.');
     }catch(e){throw e}
@@ -77,7 +78,7 @@ async function durableConnect(popup){
   throw Error('Czas parowania minął. Otwórz ponownie połączenie z Google.');
 }
 async function connect(){const popup=Auth.durable?window.open('about:blank','_blank'):null;status('☁ łączę…','');
-  try{if(Auth.durable)await durableConnect(popup);else{await Auth.request(Auth.neverOk?'consent':'');Auth.neverOk=false;Store.needsAuth=false;hideLogin();diag('');await syncNow(true)}}
+  try{if(Auth.durable)await durableConnect(popup,$('#pairCode')?.value.trim()||'');else{await Auth.request(Auth.neverOk?'consent':'');Auth.neverOk=false;Store.needsAuth=false;hideLogin();diag('');await syncNow(true)}}
   catch(e){if(popup&&!popup.closed)popup.close();Auth.neverOk=true;const m=e&&e.message||blad(e);showLogin(m);diag(m);status('☁ połącz z Dyskiem','warn',connect)}}
 function showLogin(msg){const l=$('#login');if(l){l.hidden=false;const m=$('#loginMsg');if(m&&msg)m.textContent=msg}}
 function hideLogin(){const l=$('#login');if(l)l.hidden=true}
@@ -192,6 +193,7 @@ window.claude={use:async n=>({db:DBshim,assets:MODE==='drive'?ASSETS:null,downlo
 function init(){
   loadCache();
   document.getElementById('loginBtn')&&(document.getElementById('loginBtn').onclick=connect);
+  const codeField=document.getElementById('pairCode');if(codeField&&!Auth.durable)codeField.hidden=true;
   if(MODE==='local'){status('tryb lokalny (bez Dysku)','warn');return}
   if(Auth.durable){Auth.request('').then(()=>syncNow()).catch(()=>needLogin())}else if(Auth.valid())syncNow();else needLogin();
   // po wygaśnięciu tokenu najbliższe dotknięcie odnawia logowanie

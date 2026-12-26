@@ -23,7 +23,7 @@
     let body={};try{body=await r.json()}catch{}
     if(!r.ok){const e=Error(body.error||'Usługa logowania odrzuciła żądanie.');e.status=r.status;e.reason=body.reason;e.transient=r.status>=500||r.status===429;e.reauth=r.status===401;throw e;}return body;
   }
-  async function pairStart(){const i=await getIdentity(),p=await signed('/pair/start',{jwk:i.jwk});await write('pair',{state:p.state,startedAt:Date.now()});return p.url;}
+  async function pairStart(setupCode){const i=await getIdentity(),p=await signed('/pair/start',{jwk:i.jwk,setupCode});await write('pair',{state:p.state,startedAt:Date.now()});return p.url;}
   async function pairStatus(){const p=await read('pair');if(!p?.state)throw Error('Nie ma oczekującego parowania.');if(Date.now()-p.startedAt>600000){await write('pair',null);const e=Error('Czas parowania minął. Zacznij jeszcze raz.');e.status=410;throw e;}const r=await signed('/pair/status',{state:p.state});if(['paired','failed','cancelled'].includes(r.status))await write('pair',null);return r;}
   async function getToken(force=false){return signed('/token',{force:!!force});}
   async function hasPair(){return !!(await read('identity'));}

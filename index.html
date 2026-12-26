@@ -300,12 +300,13 @@ label.lfull{display:flex;gap:8px;align-items:center;margin:4px 0 10px;color:var(
 #login .box{max-width:380px;text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center}
 #login h2{margin:0;font:700 28px/1.15 var(--font-d);letter-spacing:-.4px}
 #login p{margin:0;color:var(--dim);font-size:15px;line-height:1.5}
+#pairCode{width:min(100%,300px);padding:13px 15px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--fg);font:16px var(--font);text-align:center}
 #loginBtn{padding:14px 22px;border-radius:14px;background:var(--acc-fill);color:var(--on-acc);font-weight:700;font-size:17px}
 .diag{margin:6px 0 10px;padding:10px 12px;border-radius:10px;background:var(--sel);color:var(--fg);font-size:14px;line-height:1.45}
 .aud{display:flex;align-items:center;gap:10px;padding:2px 0 4px}
 </style>
 </head><body>
-<div id="login" hidden><div class="box"><h2>Notatnik tekstów</h2><p>Teksty i nagrania zapisują się w folderze „!Teksty” na Twoim Dysku Google. Zaloguj się, żeby je wczytać.</p><button id="loginBtn" type="button">Zaloguj przez Google</button><p id="loginMsg"></p></div></div>
+<div id="login" hidden><div class="box"><h2>Notatnik tekstów</h2><p>Teksty i nagrania zapisują się w folderze „!Teksty” na Twoim Dysku Google. Przy pierwszym parowaniu tego urządzenia wpisz kod konfiguracji.</p><input id="pairCode" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Kod konfiguracji"><button id="loginBtn" type="button">Połącz z Google</button><p id="loginMsg"></p></div></div>
 <div id="app">
   <section class="pane" id="listPane">
     <header id="listHead" class="gut">
