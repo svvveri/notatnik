@@ -53,6 +53,8 @@ body[data-view="edit"] #editPane{display:flex}
 /* ---- lista ---- */
 #listHead{padding-top:14px;padding-bottom:4px}
 #listHead h1{font:700 34px/1.1 var(--font-d);letter-spacing:-.6px;margin:0}
+.listTitle{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.listTitle .pill{color:var(--acc);border-color:var(--acc);font-size:14px}
 .cntRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 12px;color:var(--dim);font-size:14px}
 .sortp{font-size:13px;color:var(--acc);padding:3px 0}
 .search{display:flex;align-items:center;gap:7px;background:var(--chip);border-radius:11px;padding:0 10px;color:var(--dim)}
@@ -310,7 +312,7 @@ label.lfull{display:flex;gap:8px;align-items:center;margin:4px 0 10px;color:var(
 <div id="app">
   <section class="pane" id="listPane">
     <header id="listHead" class="gut">
-      <h1>Teksty</h1>
+      <div class="listTitle"><h1>Teksty</h1><button type="button" id="listRhyme" class="pill" aria-label="Otwórz słownik rymów">Słownik rymów</button></div>
       <div class="cntRow"><span id="cnt">Wczytuję…</span><button id="sortBtn" class="sortp" type="button" title="Zmień sortowanie"></button><button id="sync" class="syncp" type="button" disabled></button></div>
       <label class="search"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg><input id="q" type="search" placeholder="Szukaj w tekstach i tagach" autocomplete="off" enterkeyhint="search" aria-label="Szukaj"></label>
       <div id="chips" aria-label="Filtr tagów"></div>
@@ -386,7 +388,7 @@ label.lfull{display:flex;gap:8px;align-items:center;margin:4px 0 10px;color:var(
 (function(){
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let db=null,T=new Map(),cur=null,filterTag=null,query='',loaded=false,tab='text',rvStale=true,lastR=null,rmode='all',rsyl='all',hist=null,sortMode=(function(){try{return localStorage.getItem('nt-sort')||'edit'}catch(e){return'edit'}})();
+let db=null,T=new Map(),cur=null,filterTag=null,query='',loaded=false,tab='text',rvStale=true,lastR=null,rmode='all',rsyl='all',hist=null,rStandalone=false,rStandalonePrev=null,sortMode=(function(){try{return localStorage.getItem('nt-sort')||'edit'}catch(e){return'edit'}})();
 const dirty=new Set(),timers={},writing={},again={};
 
 /* ---- sylaby: polski + angielski, adliby w nawiasach ---- */
@@ -569,11 +571,17 @@ function slideIn(id,dir){const el=document.getElementById(id);if(!el||!el.animat
 function showTab(t){tab=t;const n=T.get(cur);
   $('#tabText').classList.toggle('on',t==='text');$('#tabWall').classList.toggle('on',t==='wall');
   $('#tabText').setAttribute('aria-selected',t==='text');$('#tabWall').setAttribute('aria-selected',t==='wall');
-  $('#page').hidden=!(n&&t==='text');$('#wall').hidden=!(n&&t==='wall');
-  $('#tools').hidden=!n;$('#empty').hidden=!!n;
-  if(n&&t==='wall'){ensureDict();rvStale=true;wallFit();if(!lastR&&$('#rq').value)szukajRymow($('#rq').value)}
+  $('#page').hidden=!(n&&!rStandalone&&t==='text');$('#wall').hidden=!(t==='wall'&&(n||rStandalone));
+  $('#tools').hidden=!n||rStandalone;$('#empty').hidden=!!n||rStandalone;
+  $('#tabText').hidden=rStandalone;$('#tabWall').textContent=rStandalone?'Słownik rymów':'Warsztat';
+  $('#starBtn').hidden=rStandalone;$('#moreBtn').hidden=rStandalone;$('#save').hidden=rStandalone;
+  if((n||rStandalone)&&t==='wall'){ensureDict();rvStale=true;wallFit();if(!lastR&&$('#rq').value)szukajRymow($('#rq').value)}
   $('#scroll').scrollTop=0}
-function openNote(id){const n=T.get(id);if(!n)return;cur=id;view('edit');lastR=null;
+function openStandaloneRhyme(){if(rStandalone)return;rStandalonePrev={cur,tab,q:$('#rq').value,lastR,rmode,rsyl,rExp:new Set(rExp)};rStandalone=true;lastR=null;rmode='all';rsyl='all';rExp=new Set();$('#rq').value='';drawRecents();view('edit');showTab('wall');$('#rq').focus()}
+function closeStandaloneRhyme(){const p=rStandalonePrev;rStandalone=false;rStandalonePrev=null;
+  if(p){cur=p.cur;tab=p.tab;$('#rq').value=p.q;lastR=p.lastR;rmode=p.rmode;rsyl=p.rsyl;rExp=p.rExp}
+  view(cur?'edit':'list');showTab(cur&&tab==='wall'?'wall':'text');if(cur&&tab==='wall'){if(lastR)drawRymy();else drawRecents()}renderList()}
+function openNote(id){const n=T.get(id);if(!n)return;rStandalone=false;rStandalonePrev=null;cur=id;view('edit');lastR=null;
   $('#title').value=n.tytul;$('#body').value=n.tresc;$('#wallTa').value=n.sciana||'';$('#rq').value='';drawRecents();$('#rinfo').innerHTML='';$('#rmodes').innerHTML='';$('#rsyl').innerHTML='';
   $('#date').textContent=new Date(n.zmieniono).toLocaleString('pl-PL',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
   lastBody=n.tresc;  showTab('text');renderTags();renderTools();histReset();starState();refit();renderList()}
@@ -893,6 +901,11 @@ window.addEventListener('pagehide',flushAll);
 const ZG={funkcja:'',opis:'',pliki:[],mr:null,stream:null,tick:null,busy:false,msg:''};
 const ZG_FUN=['Mapa flow','Nagrywanie','Metronom','Odsłuch nagrań','Edytor tekstu','Rymy i słownik','Warsztat','Piosenki','Synchronizacja','Inne'];
 function zgMsg(m){ZG.msg=m;const e=$('#zgMsg');if(e)e.textContent=m}
+/* Sprawdzenie odbywa się lokalnie po zatrzymaniu MediaRecorder: AAC może być niepusty mimo całkowitej ciszy z wejścia mikrofonu. */
+async function zgAudioKontrola(blob){if(!blob||!blob.size)return'empty';const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return'unknown';let c=null;
+  try{c=new AC();const a=await c.decodeAudioData(await blob.arrayBuffer());if(!a||!a.length||!a.numberOfChannels)return'empty';let sum=0,peak=0,count=0;
+    for(let ch=0;ch<a.numberOfChannels;ch++){const d=a.getChannelData(ch);for(let i=0;i<d.length;i++){const x=Math.abs(d[i]);if(x>peak)peak=x;sum+=x*x;count++}}
+    const rms=Math.sqrt(sum/(count||1));return peak<.001&&rms<.0003?'silence':'ok'}catch(e){return'unknown'}finally{if(c)try{await c.close()}catch(e){}}}
 function zgStop(drop){if(ZG.tick){clearInterval(ZG.tick);ZG.tick=null}
   if(ZG.mr){const m=ZG.mr;if(drop)m.onstop=()=>{};try{if(m.state!=='inactive')m.stop()}catch(e){}ZG.mr=null}
   if(ZG.stream){ZG.stream.getTracks().forEach(t=>t.stop());ZG.stream=null}}
@@ -905,11 +918,14 @@ async function zgRecToggle(){if(ZG.mr){ZG.mr.stop();return}
     try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
     if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)||typeof MediaRecorder==='undefined'){zgMsg('Nagrywanie w tej przeglądarce nie działa. Opisz problem tekstem albo dodaj screenshot.');return}
     ZG.opis=($('#zgOpis')||{}).value||ZG.opis;
-    const stream=await navigator.mediaDevices.getUserMedia({audio:true}),mt=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(m=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m)),chunks=[],t0=Date.now();
+    let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch(e){if(e&&(e.name==='OverconstrainedError'||e.name==='TypeError'))stream=await navigator.mediaDevices.getUserMedia({audio:true});else throw e}
+    if(!stream.getAudioTracks().length){stream.getTracks().forEach(t=>t.stop());zgMsg('Nie udało się uruchomić ścieżki mikrofonu. Opisz problem tekstem albo dodaj screenshot.');return}
+    const mt=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(m=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m)),chunks=[],t0=Date.now();
     const mr=new MediaRecorder(stream,mt?{mimeType:mt}:undefined);ZG.mr=mr;ZG.stream=stream;
     mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
     mr.onstop=()=>{const sek=Math.round((Date.now()-t0)/1000);zgStop(false);ZG.msg='';
-      if(chunks.length){const blob=new Blob(chunks,{type:mr.mimeType||mt||'audio/mp4'});ZG.pliki.push({blob,rodzaj:'glosowka',sek,url:URL.createObjectURL(blob)})}
+      if(chunks.length){const blob=new Blob(chunks,{type:mr.mimeType||mt||'audio/mp4'});if(blob.size)ZG.pliki.push({blob,rodzaj:'glosowka',sek,url:URL.createObjectURL(blob)});else ZG.msg='Nagranie nie zawiera danych audio. Sprawdź mikrofon i spróbuj ponownie.'}
+      else ZG.msg='Nie udało się zapisać danych z mikrofonu. Sprawdź mikrofon i spróbuj ponownie.'
       if(!$('#sheetBg').hidden&&$('#zgOpis'))sheetZgl()};
     mr.start(1000);ZG.tick=setInterval(()=>{const b=$('#zgRec');if(b)b.textContent='■ Stop '+fmtSek((Date.now()-t0)/1000)},500);
     const b=$('#zgRec');if(b){b.textContent='■ Stop 0:00';b.classList.add('danger')}
@@ -921,13 +937,17 @@ async function zgSend(){if(ZG.busy)return;ZG.opis=($('#zgOpis')||{}).value||ZG.o
   if(ZG.mr){zgMsg('Najpierw zatrzymaj nagrywanie głosówki (przycisk „Stop”).');return}
   if(!ZG.opis.trim()&&!ZG.pliki.length){zgMsg('Opisz problem albo dodaj screenshot lub głosówkę.');return}
   if(!(window.NT&&NT.zgl)){zgMsg('Zgłoszenia nie są dostępne w tej wersji.');return}
-  ZG.busy=true;const b=$('#zgSend');if(b)b.disabled=true;zgMsg('Wysyłam…');
-  try{if(NT.ensureAuth)await NT.ensureAuth();const kontekst=await zgKontekst();
+  ZG.busy=true;const b=$('#zgSend');if(b)b.disabled=true;
+  try{let niesprawdzone=false;for(const p of ZG.pliki.filter(x=>x.rodzaj==='glosowka')){zgMsg('Sprawdzam, czy głosówka zawiera dźwięk…');const c=await zgAudioKontrola(p.blob);
+      if(c==='empty'){zgMsg('Głosówka nie zawiera danych audio. Usuń ją i nagraj ponownie.');return}
+      if(c==='silence'){zgMsg('Głosówka zawiera prawie wyłącznie ciszę. Nie wysyłam jej. Usuń załącznik, opisz problem tekstem albo nagraj ponownie.');return}
+      if(c==='unknown')niesprawdzone=true}
+    zgMsg(niesprawdzone?'Nie udało się sprawdzić dźwięku; wysyłam głosówkę.':'Wysyłam…');if(NT.ensureAuth)await NT.ensureAuth();const kontekst=await zgKontekst();
     await NT.zgl.add({funkcja:ZG.funkcja,opis:ZG.opis.trim(),kontekst,pliki:ZG.pliki.map(p=>({blob:p.blob,rodzaj:p.rodzaj,sek:p.sek}))});
     zgReset();sheetZgl('Zapisane na Dysku. Zajmiemy się tym na początku następnej sesji.')}
   catch(e){const bd=e&&e.auth?'Nie jesteś zalogowany do Dysku. Dotknij „☁ połącz z Dyskiem” na liście tekstów i spróbuj jeszcze raz.':'Nie udało się wysłać ('+(e&&e.message||'błąd')+'). Zgłoszenie zostaje w tym oknie, spróbuj ponownie.';
     if(!$('#sheetBg').hidden&&$('#zgSend')){zgMsg(bd);const bb=$('#zgSend');if(bb)bb.disabled=false}else ZG.msg=bd}
-  finally{ZG.busy=false}}
+  finally{ZG.busy=false;const bb=$('#zgSend');if(bb)bb.disabled=false}}
 async function zgLista(){const box=$('#zgList');if(!box||!(window.NT&&NT.zgl))return;
   try{const l=await NT.zgl.list();if(!$('#zgList'))return;if(!l.length){$('#zgList').innerHTML='';return}
     $('#zgList').innerHTML='<h4>Zgłoszone ('+l.length+')</h4>'+l.slice().reverse().map(w=>`<div class="zgi"><div><b>${esc(new Date(w.ts).toLocaleString('pl-PL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}))}${w.funkcja?' · '+esc(w.funkcja):''}${(w.pliki||[]).length?' · załączników: '+w.pliki.length:''}</b>${esc((w.opis||'(bez opisu)').slice(0,140))}</div><button class="pill zgdel" type="button" data-id="${esc(w.id)}">Usuń</button></div>`).join('');
@@ -1201,7 +1221,7 @@ function drawRymy(){if(!lastR)return;const {q,k,R,loadErr}=lastR;
     rt.querySelectorAll('button').forEach(b=>b.onclick=()=>{rmode=b.dataset.m;rsyl='all';rExp=new Set();drawRymy()})}}
   {const pr=$('#rpos');if(pr){if(!PFM.has(rmode))pr.innerHTML='';else{pr.innerHTML='<div class="rps">'+POSL.map(([id,l])=>`<button class="${rpos===id?'on':''}" data-p="${id}">${l}</button>`).join('')+'</div><div class="rtg">'+`<button class="lem ${rlem?'on':''}" data-l="1" title="tylko formy podstawowe: mianownik, bezokolicznik">Tylko formy słownikowe</button><button class="sl ${rslang?'on':''}" data-g="1" title="tylko słowa z miejskiego słownika slangu">Tylko slang</button><button class="rar ${rrare?'on':''}" data-r="1" title="domyślnie widać tylko słowa potoczne">Rzadkie słowa</button><button class="srt ${rsort==='q'?'on':''}" data-s="1" title="sortowanie: od najlepszego rymu albo według liczby sylab">${rsort==='q'?'Dokładne na wierzchu':'Wszystkie razem'}</button>`+'</div>';
       pr.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.s){rsort=rsort==='q'?'s':'q';ls('nt-rsort',rsort)}else if(b.dataset.g){rslang=!rslang;ls('nt-rslang',rslang?'1':'0')}else if(b.dataset.r){rrare=!rrare;ls('nt-rrare',rrare?'1':'0');if(rrare&&lastR&&!lastR.full){szukajRymow(lastR.q,true);return}}else if(b.dataset.l){rlem=!rlem;ls('nt-rlem',rlem?'1':'0')}else{rpos=b.dataset.p;ls('nt-rpos',rpos)}rExp=new Set();drawRymy()})}}}
-  const n=T.get(cur),wall=(n&&n.sciana||'').toLowerCase();
+  const n=rStandalone?null:T.get(cur),wall=(n&&n.sciana||'').toLowerCase();
   const chip=c=>`<button class="rc ${wall.includes(c.p.toLowerCase())?'added':''} ${c.b?'':'rare'}${c.f?' fq':''}" data-p="${esc(c.p)}"${c.sg?' data-sg="1"':''}>${esc(c.p)}${c.own?'<i>●</i>':''}${c.sg?'<i title="slang">◆</i>':c.sl2?'<i title="znane też jako slang (miejski.pl)">◇</i>':''}</button>`;
   const QT={2:'Bliskie rymy: ta sama ostatnia samogłoska, przedostatnia z tej samej rodziny albo inne spółgłoski',1:'Dalsze rymy: zgadza się tylko ostatnia samogłoska',0:'Pozostałe'};
   const grp=(items,pre)=>{const by={};items.forEach(c=>{const s2=Math.min(7,c.s);(by[s2]=by[s2]||[]).push(c)});const ss=Object.keys(by).map(Number).sort((a,b)=>a-b);
@@ -2098,12 +2118,12 @@ function wordCard(p,sg){const k=rkey(p),ex=usage(p);
   openSheet(`<div class="shHead"><h3>${esc(p)}</h3><button class="x" id="x" aria-label="Zamknij">×</button></div>
   <div class="wc">wymowa <b>${esc(k?k.f:'')}</b> · ${sylText(p)} sylab</div>
   ${ex.length?`<div class="wh">W Twoich tekstach</div><div id="exList">`+ex.map(e=>`<div class="ex"><span>${esc(e.t)}</span>${hl(e.l,p)}</div>`).join('')+'</div>':'<p class="hint">Jeszcze nie użyłeś tego słowa w żadnym tekście.</p>'}
-  <div class="shBtns"><button id="wcR">Rymy do tego</button><button class="pri" id="wcA">+ Na ścianę</button></div>
+  <div class="shBtns"><button id="wcR">Rymy do tego</button>${rStandalone?'':'<button class="pri" id="wcA">+ Na ścianę</button>'}</div>
   ${sg?'<div class="wcard"><h4>Co to znaczy</h4><div id="wcDef" class="hint">Szukam znaczenia…</div></div>':''}
   ${mjBtns(p)}`);
   if(sg){const d=$('#wcDef');if(!ls('nt-akey'))d.innerHTML='Definicję podpowiada model Claude. Wpisz klucz API w menu (⋯ → Klucz API Claude), a znaczenie pojawi się tutaj. Do tego czasu zostaje link do miejski.pl poniżej.';
     else slangDef(p).then(t=>{if(d.isConnected)d.innerHTML=esc(t).replace(/\n/g,'<br>')+'<br><i>wyjaśnia model Claude, może się mylić; sprawdź na miejski.pl</i>'}).catch(e=>{if(d.isConnected)d.innerHTML='Nie udało się pobrać znaczenia ('+esc(e.message||'błąd')+').'})}
-  $('#x').onclick=closeSheet;$('#wcA').onclick=()=>{addToWall(p);closeSheet();drawRymy()};
+  $('#x').onclick=closeSheet;if(!rStandalone)$('#wcA').onclick=()=>{addToWall(p);closeSheet();drawRymy()};
   $('#wcR').onclick=()=>{closeSheet();$('#rq').value=p;szukajRymow(p)}}
 
 /* ---- start ---- */
@@ -2112,7 +2132,7 @@ function wire(){
   $('#wallTa').oninput=()=>{const n=T.get(cur);if(!n)return;n.sciana=$('#wallTa').value;touch(n);wallFit()};
   $('#title').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#body').focus()}};
   $('#q').oninput=e=>{query=e.target.value;renderList()};
-  $('#fab').onclick=nowy;$('#bugBtn').onclick=()=>{ZG.msg='';sheetZgl()};$('#back').onclick=closeNote;$('#moreBtn').onclick=sheetMore;$('#starBtn').onclick=toggleStar;
+  $('#fab').onclick=nowy;$('#listRhyme').onclick=openStandaloneRhyme;$('#bugBtn').onclick=()=>{ZG.msg='';sheetZgl()};$('#back').onclick=()=>rStandalone?closeStandaloneRhyme():closeNote();$('#moreBtn').onclick=sheetMore;$('#starBtn').onclick=toggleStar;
   $('#undoBtn').onclick=()=>{clearTimeout(hT);histPush();histApply(hist.i-1)};$('#redoBtn').onclick=()=>histApply(hist.i+1);
   $('#sortBtn').onclick=()=>{sortMode=sortMode==='edit'?'new':sortMode==='new'?'az':'edit';ls('nt-sort',sortMode);renderList()};
   $('#impFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const n=window.NT.importJSON(await f.text());$('#exMsg')&&($('#exMsg').textContent=n<0?'To nie jest poprawny plik .json.':'Zaimportowano: '+n+' tekstów.')};
