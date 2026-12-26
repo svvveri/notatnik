@@ -1,0 +1,7 @@
+{
+  "name": "notatnik-auth-backend",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test oauth-callback.test.mjs" },
+  "dependencies": { "@google-cloud/firestore": "^7.11.0" }
+}

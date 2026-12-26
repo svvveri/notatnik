@@ -2,3 +2,4 @@ _test*
 *.log
 .DS_Store
 build.py.stary
+backend/node_modules/

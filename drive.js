@@ -35,9 +35,10 @@ function merge(remote){let changed=false;const rt=remote.usuniete||{};
   return changed}
 
 /* ---- logowanie Google (token na ok. godzinę) ---- */
-const Auth={tok:null,exp:0,client:null,_res:null,_rej:null,
+const Auth={tok:null,exp:0,client:null,_res:null,_rej:null,durable:!!CFG.durableBackend,
   valid(){return !!this.tok&&this.exp>Date.now()+30000},
   request(prompt){return new Promise((res,rej)=>{
+    if(this.durable){window.NTAuthBackend.getToken(prompt==='force').then(r=>{if(!r.access_token||!r.expires_in)throw Error('Serwer nie zwrócił ważnej sesji Google.');this.tok=r.access_token;this.exp=Date.now()+(Number(r.expires_in)-60)*1000;res(this.tok)}).catch(rej);return}
     if(!window.google||!google.accounts||!google.accounts.oauth2)return rej(new Error('Brak połączenia z Google (offline?)'));
     if(!this.client)this.client=google.accounts.oauth2.initTokenClient({client_id:CFG.clientId,scope:SCOPE,
       callback:r=>{if(r.error){this._rej&&this._rej(r);return}
@@ -45,38 +46,62 @@ const Auth={tok:null,exp:0,client:null,_res:null,_rej:null,
         this.tok=r.access_token;this.exp=Date.now()+(r.expires_in-60)*1000;ls('nt-tok',JSON.stringify({t:this.tok,exp:this.exp}));this._res&&this._res(this.tok)},
       error_callback:e=>this._rej&&this._rej(e)});
     this._res=res;this._rej=rej;this.client.requestAccessToken({prompt:prompt||''})})}};
-try{const s=JSON.parse(ls('nt-tok')||'null');if(s&&s.exp>Date.now()+60000){Auth.tok=s.t;Auth.exp=s.exp}}catch(e){}
+if(!Auth.durable)try{const s=JSON.parse(ls('nt-tok')||'null');if(s&&s.exp>Date.now()+60000){Auth.tok=s.t;Auth.exp=s.exp}}catch(e){}
 function authErr(){const e=new Error('auth');e.auth=true;return e}
 async function gfetch(url,opt){opt=opt||{};if(!Auth.valid())throw authErr();
-  const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+Auth.tok}});
-  if(r.status===401){Auth.tok=null;ls('nt-tok',null);throw authErr()}
+  const send=()=>fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+Auth.tok}});
+  let r=await send();
+  if(r.status===401&&Auth.durable){Auth.tok=null;try{await Auth.request('force');r=await send()}catch(e){if(e&&e.status===401)e.auth=true;throw e}}
+  if(r.status===401){Auth.tok=null;if(!Auth.durable)ls('nt-tok',null);throw authErr()}
   if(!r.ok){const tx=await r.text();throw new Error('Dysk '+r.status+': '+tx.slice(0,140))}return r}
 const BLAD={brak_uprawnien:'Nie zaznaczyłeś uprawnienia do plików na Dysku. Zaloguj ponownie i zostaw zaznaczone pole „Wyświetlaj i zarządzaj plikami utworzonymi przez tę aplikację”.',
   popup_failed_to_open:'Przeglądarka zablokowała okienko logowania Google. Wyłącz blokowanie wyskakujących okien (iPhone: Ustawienia → Safari → Blokuj wyskakujące okna) i spróbuj ponownie.',
   popup_closed:'Okienko logowania zostało zamknięte przed zakończeniem. Spróbuj jeszcze raz i dokończ logowanie.',
   access_denied:'Google odmówiło dostępu. Sprawdź, czy logujesz się kontem dodanym jako użytkownik testowy (svvveri@gmail.com).'};
 function blad(e){const k=e&&(e.type||e.error);return BLAD[k]||('Nie udało się zalogować ('+(k||(e&&e.message)||'błąd')+').')}
-async function connect(){status('☁ łączę…','');
-  try{await Auth.request(Auth.neverOk?'consent':'');Auth.neverOk=false;Store.needsAuth=false;hideLogin();diag('');await syncNow(true)}
-  catch(e){Auth.neverOk=true;showLogin(blad(e));diag(blad(e));status('☁ połącz z Dyskiem','warn',connect)}}
+async function durableConnect(popup){
+  try{await Auth.request('');Store.needsAuth=false;hideLogin();diag('');await syncNow(true);if(popup&&!popup.closed)popup.close();return}
+  catch(e){if(!Auth.durable||e.status!==401)throw e}
+  const url=await NTAuthBackend.pairStart();
+  if(popup&&!popup.closed)popup.location.href=url;else location.assign(url);
+  status('☁ czekam na Google…','warn');
+  const started=Date.now();
+  while(Date.now()-started<600000){
+    await new Promise(r=>setTimeout(r,1500));
+    try{const p=await NTAuthBackend.pairStatus();
+      if(p.status==='paired'){await Auth.request('');Store.needsAuth=false;hideLogin();diag('');await syncNow(true);return}
+      if(p.status==='cancelled')throw Error('Zgoda Google została anulowana. Możesz spróbować ponownie.');
+      if(p.status==='failed')throw Error('Google nie zakończyło parowania ('+(p.reason||'błąd')+'). Możesz spróbować ponownie.');
+    }catch(e){throw e}
+  }
+  throw Error('Czas parowania minął. Otwórz ponownie połączenie z Google.');
+}
+async function connect(){const popup=Auth.durable?window.open('about:blank','_blank'):null;status('☁ łączę…','');
+  try{if(Auth.durable)await durableConnect(popup);else{await Auth.request(Auth.neverOk?'consent':'');Auth.neverOk=false;Store.needsAuth=false;hideLogin();diag('');await syncNow(true)}}
+  catch(e){if(popup&&!popup.closed)popup.close();Auth.neverOk=true;const m=e&&e.message||blad(e);showLogin(m);diag(m);status('☁ połącz z Dyskiem','warn',connect)}}
 function showLogin(msg){const l=$('#login');if(l){l.hidden=false;const m=$('#loginMsg');if(m&&msg)m.textContent=msg}}
 function hideLogin(){const l=$('#login');if(l)l.hidden=true}
 function needLogin(){Store.needsAuth=true;diag(Store.map.size?'':'Nie jesteś zalogowany do Dysku Google. Dotknij „☁ połącz z Dyskiem” po prawej, żeby zobaczyć teksty.');status('☁ połącz z Dyskiem','warn',connect);if(!Store.map.size&&!Store.fileId)showLogin()}
 
 /* ---- Dysk: folder i plik z tekstami ---- */
-async function ensureFolder(){if(Store.folder)return Store.folder;
+async function ensureFolder(){if(Store.folder&&!Auth.durable)return Store.folder;
   const q="name='!Teksty' and mimeType='application/vnd.google-apps.folder' and trashed=false";
-  let r=await (await gfetch(DRIVE+'/files?q='+encodeURIComponent(q)+'&fields=files(id)&pageSize=5')).json();
-  let id=r.files&&r.files[0]&&r.files[0].id;
-  if(!id){r=await (await gfetch(DRIVE+'/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'!Teksty',mimeType:'application/vnd.google-apps.folder'})})).json();id=r.id}
+  const r=await (await gfetch(DRIVE+'/files?q='+encodeURIComponent(q)+'&fields=files(id,owners(me),shared)&pageSize=5')).json();
+  const folders=r.files||[];
+  if(Auth.durable&&(folders.length!==1||folders[0].shared||!folders[0].owners?.some(o=>o.me)))throw Error('Nie mogę potwierdzić jednego prywatnego folderu „!Teksty”. Niczego nie tworzę ani nie zapisuję.');
+  let id=folders[0]&&folders[0].id;
+  if(!id){if(Auth.durable)throw Error('Nie znaleziono istniejącego folderu „!Teksty”. Niczego nie tworzę.');
+    const made=await (await gfetch(DRIVE+'/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'!Teksty',mimeType:'application/vnd.google-apps.folder'})})).json();id=made.id}
   Store.folder=id;ls('nt-folder',id);return id}
 async function findData(){const f=await ensureFolder();
   const q="name='teksty.json' and '"+f+"' in parents and trashed=false";
-  const r=await (await gfetch(DRIVE+'/files?q='+encodeURIComponent(q)+'&fields=files(id,version)&pageSize=2')).json();
-  return (r.files&&r.files[0])||null}
+  const r=await (await gfetch(DRIVE+'/files?q='+encodeURIComponent(q)+'&fields=files(id,version,mimeType,parents,owners(me),shared)&pageSize=3')).json();
+  const files=r.files||[];
+  if(Auth.durable&&(files.length!==1||files[0].shared||files[0].mimeType!=='application/json'||!files[0].owners?.some(o=>o.me)||!(files[0].parents||[]).includes(f)))throw Error(files.length?'Nie mogę jednoznacznie potwierdzić istniejącego prywatnego pliku „teksty.json”. Niczego nie zapisuję.':'Nie znaleziono istniejącego „!Teksty/teksty.json”. Niczego nie tworzę ani nie nadpisuję.');
+  return files[0]||null}
 function multipart(meta,body,type){const b='ntb'+Math.random().toString(36).slice(2);
   return {type:'multipart/related; boundary='+b,body:new Blob(['--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+b+'\r\nContent-Type: '+type+'\r\n\r\n',body,'\r\n--'+b+'--'])}}
-async function createData(){const f=await ensureFolder(),m=multipart({name:'teksty.json',parents:[f]},JSON.stringify(docOut()),'application/json');
+async function createData(){if(Auth.durable)throw Error('Trwałe logowanie nie tworzy nowej bazy tekstów.');const f=await ensureFolder(),m=multipart({name:'teksty.json',parents:[f]},JSON.stringify(docOut()),'application/json');
   const r=await (await gfetch(UP+'/files?uploadType=multipart&fields=id,version',{method:'POST',headers:{'Content-Type':m.type},body:m.body})).json();
   Store.fileId=r.id;Store.ver=r.version;ls('nt-fid',r.id);ls('nt-ver',r.version)}
 async function pushData(){const seq=Store.seq;
@@ -99,7 +124,6 @@ async function syncNow(manual){
     Store.needsAuth=false;status('☁ zapisano '+new Date().toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}),'ok');diag(Store.map.size?'':'Połączono z Dyskiem, ale folder „!Teksty” jest pusty. Jeśli tu powinny być teksty, sprawdź, czy logujesz się tym samym kontem Google co na komputerze.')
   }catch(e){
     if(e&&e.auth)needLogin();else{status('☁ błąd, ponowię','warn',()=>syncNow(true));diag('Błąd połączenia z Dyskiem: '+(e&&e.message||'nieznany')+'. Dotknij „☁ błąd” po prawej, żeby spróbować ponownie.')}
-    console.error(e)
   }finally{Store.syncing=false}}
 function schedule(){clearTimeout(Store.timer);status('☁ czeka na zapis…','');Store.timer=setTimeout(()=>syncNow(),1500)}
 async function poll(){if(MODE!=='drive'||document.hidden||Store.syncing||Store.dirty||!Store.fileId||!Auth.valid())return;
@@ -169,10 +193,10 @@ function init(){
   loadCache();
   document.getElementById('loginBtn')&&(document.getElementById('loginBtn').onclick=connect);
   if(MODE==='local'){status('tryb lokalny (bez Dysku)','warn');return}
-  if(Auth.valid())syncNow();else needLogin();
+  if(Auth.durable){Auth.request('').then(()=>syncNow()).catch(()=>needLogin())}else if(Auth.valid())syncNow();else needLogin();
   // po wygaśnięciu tokenu najbliższe dotknięcie odnawia logowanie
   document.addEventListener('pointerdown',()=>{if(Store.needsAuth&&!Auth.valid()&&!Store.syncing&&$('#login').hidden){Auth.request('').then(()=>{Store.needsAuth=false;syncNow(true)}).catch(()=>{})}},true);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(Auth.valid())syncNow();else needLogin()}});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(Auth.valid())syncNow();else if(Auth.durable)Auth.request('').then(()=>syncNow()).catch(()=>needLogin());else needLogin()}});
   setInterval(poll,30000);
   window.addEventListener('online',()=>syncNow());
 }

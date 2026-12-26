@@ -1,24 +1,32 @@
-# Notatnik tekstów: podłączenie Dysku Google (jednorazowo, ok. 10 minut)
+# Trwałe logowanie Notatnika — kroki właściciela
 
-Aplikacja zapisuje teksty i nagrania w folderze **„!Teksty”** na Twoim Dysku Google. Widzi tylko pliki, które sama tam utworzy (zakres `drive.file`), a nie resztę Dysku. Żeby się zalogować, potrzebuje „identyfikatora klienta” z Google Cloud. To nie jest hasło ani sekret, można go bezpiecznie wkleić do czatu.
+## Co już jest w kodzie
 
-1. Wejdź na https://console.cloud.google.com i zaloguj się kontem, na którego Dysku mają leżeć dane.
-2. U góry kliknij listę projektów → **Nowy projekt** → nazwa `Notatnik tekstow` → **Utwórz**.
-3. Menu ☰ → **Interfejsy API i usługi** → **Biblioteka** → wyszukaj **Google Drive API** → **Włącz**.
-4. **Interfejsy API i usługi** → **Ekran zgody OAuth** (albo „Google Auth Platform”):
-   - typ użytkownika: **Zewnętrzny** → Utwórz,
-   - nazwa aplikacji: `Notatnik tekstów`, e-mail pomocy i kontaktowy: Twój,
-   - **Użytkownicy testowi** → **Dodaj użytkowników** → wpisz swój adres Gmail,
-   - zakresy (Scopes) → **Dodaj** → wybierz `.../auth/drive.file`,
-   - status publikacji zostaw jako **Testowanie**.
-5. **Dane logowania** → **Utwórz dane logowania** → **Identyfikator klienta OAuth** → typ **Aplikacja internetowa**:
-   - **Autoryzowane źródła JavaScript** → dodaj: `https://svvveri.github.io` (oraz do prób lokalnych: `http://localhost:8765`),
-   - **Autoryzowane identyfikatory URI przekierowania** zostaw puste,
-   - **Utwórz** → skopiuj **Identyfikator klienta** (kończy się na `.apps.googleusercontent.com`).
-6. Wklej go Claude'owi w czacie. Reszta jest po mojej stronie.
+- Notatnik nadal używa tego samego OAuth client ID i zakresu `drive.file`. Nie tworzy nowego projektu ani klienta OAuth.
+- Jednorazowe parowanie urządzenia przechowuje Google refresh grant zaszyfrowany na serwerze. Mac i iPhone mają osobne klucze urządzeń w IndexedDB.
+- Notatnik nie tworzy nowego folderu ani pliku `teksty.json` w trybie trwałym. Jeśli serwer lub klient nie potwierdzi dokładnie jednego prywatnego `!Teksty/teksty.json`, synchronizacja zatrzymuje się z zachowaniem lokalnej kopii i oczekujących zmian.
+- Tryb trwały zaczyna działać dopiero po skonfigurowaniu backendu i ustawieniu jego adresu w `config.js`. Pusta konfiguracja nadal korzysta z obecnego Google Identity Services.
 
-Przy pierwszym logowaniu Google pokaże „Ta aplikacja nie została zweryfikowana”. To normalne dla własnej aplikacji w trybie testowym: **Zaawansowane** → **Przejdź do Notatnik tekstów (niebezpieczne)** → zezwól na dostęp do plików utworzonych przez aplikację.
+## Konfiguracja Google Cloud wymagana od właściciela
 
-Uwagi:
-- W trybie testowym logowanie wygasa po godzinie i odnawia się samo przy najbliższym dotknięciu ekranu (na iPhonie na chwilę mignie okienko Google).
-- Dane są w Twoim Dysku, więc masz do nich dostęp i bez aplikacji (`teksty.json` i pliki `nagranie-*.m4a`).
+Tych kroków nie wykonano w tej zmianie.
+
+1. W istniejącym projekcie OAuth Notatnika i w tym samym kliencie internetowym zachowaj dotychczasowy client ID, JavaScript origin `https://svvveri.github.io` i zakres Drive `https://www.googleapis.com/auth/drive.file`. Backend prosi dodatkowo o OIDC `openid email`, tylko by zweryfikować konto właściciela; nie dodaje szerszego zakresu Drive.
+2. Do tego klienta dodaj jeden dokładny redirect URI: `https://<kanoniczny-adres-usługi>/oauth/callback`. Użyj kanonicznego URL usługi Cloud Run, nie automatycznego aliasu domeny.
+3. Właściciel sam sprawdza ekran zgody, konto, tryb publikacji i komunikat Google. Przy ekranie consent wyłącz Consent-O-Matic w samym PWA, jeśli automatyzacja formularza zakłóca akceptację. Nie rozszerzaj zakresu Drive.
+4. Tryb Google OAuth „Testowanie” ogranicza trwałość refresh tokena (zwykle do 7 dni). Właściciel ocenia i zatwierdza przejście ekranu zgody do „Produkcja”, jeśli oczekuje dłuższego działania. To wymaga świadomej decyzji właściciela; kod nie zmienia ustawień Google.
+5. Sekret istniejącego klienta internetowego wprowadź bezpośrednio do Secret Managera/backendu. Nie wysyłaj go w czacie i nie zapisuj w publicznym repo. Osobno ustaw backendowe: `NT_GOOGLE_CLIENT_ID`, `NT_GOOGLE_CLIENT_SECRET`, `NT_OWNER_EMAIL`, `NT_ENCRYPTION_KEY` (32 losowe bajty zakodowane base64), `NT_BASE_URL` (kanoniczny pełny URL usługi) i `NT_APP_ORIGIN=https://svvveri.github.io`.
+
+## Backend i kolejność aktywacji
+
+Kod serwera leży w `backend/`. Zasoby planowane są jako oddzielna usługa Cloud Run, osobne konto usługi, własna kolekcja `notatnik-auth-v1` w Firestore oraz osobne sekrety. Nie współdzielą kolekcji, tokenów ani klucza szyfrującego Rozliczeń. Sam kod nie tworzy zasobów ani nie wdraża usługi.
+
+1. Najpierw właściciel wybiera istniejący projekt GCP do hostowania backendu, sprawdza koszty, włącza wymagane API i przygotowuje sekrety oraz konto usługi. Cloud Run, Firestore, Secret Manager i logowanie mogą generować koszty; nie ma gwarancji 0 zł. Bez tej osobnej decyzji niczego nie wdrażaj.
+2. Wdróż backend i sprawdź `/health` oraz callback w izolowanych mock testach. Potwierdź dokładny redirect URI, `NT_BASE_URL` i że sekrety wskazują wyłącznie na klienta Notatnika.
+3. Dopiero po sprawdzeniu backendu ustaw jego kanoniczny URL jako `durableBackend` w `config.js`. Nie scalaj/publikuj frontendowego przełączenia przed działającym backendem.
+4. Właściciel sam paruje kolejno Maca i iPhone'a. Każde urządzenie otwiera Google, właściciel potwierdza konto i zgodę, a callback wraca do tej samej aplikacji. Nie kopiuj kodu OAuth.
+5. Najpierw sprawdź odczyt istniejącego pliku. Zapis produkcyjny nie należy do tej zmiany; nie twórz testowego wpisu w danych Veri. Jeśli plik nie zostanie rozpoznany albo pozostaną oczekujące edycje, zatrzymaj migrację i zachowaj stary PWA oraz lokalny cache.
+
+## Walidacja lokalna
+
+`cd backend && npm test` używa tylko neutralnych wartości technicznych oraz mocków OAuth/Firestore. `node test-durable-pwa.cjs` otwiera `index.html` w Chromium, mockuje backend i Drive, sprawdza parowanie, odtworzenie klucza po restarcie, scalenie lokalnej kolejki z istniejącym plikiem i brak tworzenia pustej bazy. Żadne testy nie łączą się z kontem właściciela ani z jego Dyskiem.
